@@ -1,0 +1,22 @@
+# Move this file to .github/workflows/ci.yml
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: {python: ["3.10", "3.12"]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python }}"}
+      - run: pip install -e ".[test]"
+      - run: python -m pytest -q                  # GitHub API fully mocked
+  self-check:                                     # dogfood: run the action on this repo
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'push'
+    permissions: {contents: read, issues: read, pull-requests: read, actions: read}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./

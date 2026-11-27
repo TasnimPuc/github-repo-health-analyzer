@@ -1,0 +1,53 @@
+name: "Repo Health Analyzer"
+description: "Score a GitHub repository's health (activity, community files, responsiveness, CI, releases, bus factor)."
+author: "Tasnim Akter"
+branding: {icon: "activity", color: "green"}
+inputs:
+  repos:
+    description: "Space-separated owner/name list (default: this repository)"
+    required: false
+    default: ""
+  token:
+    description: "GitHub token (default: workflow GITHUB_TOKEN)"
+    required: false
+    default: ${{ github.token }}
+  window:
+    description: "Activity window in days"
+    required: false
+    default: "90"
+  fail-under:
+    description: "Fail the step if any score is below this (blank = never fail)"
+    required: false
+    default: ""
+  output-dir:
+    description: "Where report.md / report.json / badge.json are written"
+    required: false
+    default: "repo-health"
+outputs:
+  score:
+    description: "Lowest score among analysed repos"
+    value: ${{ steps.run.outputs.score }}
+  grade:
+    description: "Grade of the first repo"
+    value: ${{ steps.run.outputs.grade }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with: {python-version: "3.11"}
+    - shell: bash
+      run: pip install --quiet "${{ github.action_path }}"
+    - id: run
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        REPOS: ${{ inputs.repos }}
+        WINDOW: ${{ inputs.window }}
+        FAIL_UNDER: ${{ inputs.fail-under }}
+        OUT: ${{ inputs.output-dir }}
+        THIS_REPO: ${{ github.repository }}
+      run: |
+        set -euo pipefail
+        args=(${REPOS:-$THIS_REPO} --window "$WINDOW" --md "$OUT/report.md" --json "$OUT/report.json" --badge "$OUT/badge.json")
+        if [ -n "$FAIL_UNDER" ]; then args+=(--fail-under "$FAIL_UNDER"); fi
+        repohealth "${args[@]}"
